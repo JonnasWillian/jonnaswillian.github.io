@@ -14,13 +14,32 @@ document.addEventListener('DOMContentLoaded', () => {
     nav.classList.toggle('is-scrolled', window.scrollY > 40);
   }, { passive: true });
 
-  navToggle.addEventListener('click', () => {
-    navLinks.classList.toggle('is-open');
-  });
+  function setMenu(open) {
+    navLinks.classList.toggle('is-open', open);
+    navToggle.setAttribute('aria-expanded', String(open));
+    navToggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+  }
+
+  navToggle.addEventListener('click', () => setMenu(!navLinks.classList.contains('is-open')));
 
   navLinks.querySelectorAll('a').forEach(link => {
-    link.addEventListener('click', () => navLinks.classList.remove('is-open'));
+    link.addEventListener('click', () => setMenu(false));
   });
+
+  /* ---------- TERMINAL: frase digitada ---------- */
+  const typed = document.getElementById('typed');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typed && !reduceMotion) {
+    const phrase = typed.textContent;
+    typed.setAttribute('aria-label', phrase);
+    typed.textContent = '';
+    let pos = 0;
+    const type = () => {
+      typed.textContent = phrase.slice(0, ++pos);
+      if (pos < phrase.length) setTimeout(type, 55);
+    };
+    setTimeout(type, 600);
+  }
 
   /* ---------- NAV: destaque da seção ativa ---------- */
   const sections = document.querySelectorAll('section[id]');
@@ -51,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
   revealEls.forEach(el => revealer.observe(el));
 
   /* ---------- SPOTLIGHT NOS CARDS (segue o cursor) ---------- */
-  document.querySelectorAll('.skill-group, .system-card').forEach(card => {
+  document.querySelectorAll('.skill-group').forEach(card => {
     card.addEventListener('mousemove', (e) => {
       const rect = card.getBoundingClientRect();
       card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
@@ -69,12 +88,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- GALERIA / LIGHTBOX ---------- */
   const galleries = {
-    devscody:   { title: 'DevsCody Landing Page', base: 'assets/devsCodyOfc/', files: ['devscody1.jpeg', 'devscody2.jpeg', 'devscody3.jpeg', 'devscody4.jpeg'] },
-    finance:    { title: 'Plataforma de Finanças', base: 'assets/finance/', files: ['finance1.jpeg', 'finance2.jpeg', 'finance3.jpeg'] },
-    flashPlay:  { title: 'Sistema de RH Flash Play', base: 'assets/flashPlay/', files: ['flashplay 1.jpeg', 'flashplay 2.jpeg', 'flashplay 3.jpeg', 'flashplay 4.jpeg'] },
-    duartes:    { title: 'Escritório de Advocacia', base: 'assets/duartesAdvogacia/', files: ['DuartesAdv 1.jpeg', 'DuartesAdv 2.jpeg', 'DuartesAdv 3.jpeg', 'DuartesAdv 4.jpeg'] },
-    corteCerto: { title: 'Sistema Corte Certo', base: 'assets/corteCerto/', files: ['Corte certo 1.jpeg', 'Corte certo 2.jpeg', 'Corte certo 3.jpeg', 'Corte certo 4.jpeg', 'Corte certo 5.jpeg'] },
-    burguer:    { title: 'App Burguer Shop', base: 'assets/appBurguerShop/', files: ['AppBurguerShop1.jpeg', 'AppBurguerShop2.jpeg', 'AppBurguerShop3.jpeg', 'AppBurguerShop4.jpeg'] },
+    devscody: {
+      title: 'DevsCody Landing Page',
+      base: 'assets/devscody/',
+      files: ['devscody-1.jpeg', 'devscody-2.jpeg', 'devscody-3.jpeg', 'devscody-4.jpeg', 'devscody-5.jpeg'],
+    },
   };
 
   const lightbox = document.getElementById('lightbox');
@@ -86,6 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let currentGallery = null;
   let currentIndex = 0;
+  let lastTrigger = null;
 
   function renderSlide() {
     const g = galleries[currentGallery];
@@ -102,11 +121,13 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSlide();
     lightbox.classList.add('is-open');
     document.body.style.overflow = 'hidden';
+    lbClose.focus();
   }
 
   function closeGallery() {
     lightbox.classList.remove('is-open');
     document.body.style.overflow = '';
+    if (lastTrigger) lastTrigger.focus();
   }
 
   function step(n) {
@@ -115,8 +136,11 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSlide();
   }
 
-  document.querySelectorAll('.project-card').forEach(card => {
-    card.addEventListener('click', () => openGallery(card.dataset.gallery));
+  document.querySelectorAll('[data-gallery]').forEach(trigger => {
+    trigger.addEventListener('click', () => {
+      lastTrigger = trigger;
+      openGallery(trigger.dataset.gallery);
+    });
   });
 
   lbClose.addEventListener('click', closeGallery);
