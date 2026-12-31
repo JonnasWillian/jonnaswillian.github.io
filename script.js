@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
     navLinks.classList.toggle('is-open', open);
     navToggle.setAttribute('aria-expanded', String(open));
     navToggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+    nav.classList.toggle('is-menu-open', open);
+    navToggle.firstElementChild.className = `fas ${open ? 'fa-times' : 'fa-bars'}`;
   }
 
   navToggle.addEventListener('click', () => setMenu(!navLinks.classList.contains('is-open')));
@@ -26,10 +28,28 @@ document.addEventListener('DOMContentLoaded', () => {
     link.addEventListener('click', () => setMenu(false));
   });
 
+  // Tab para fora do menu fecha a lista, para ela não cobrir o elemento focado
+  nav.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !nav.contains(e.relatedTarget)) setMenu(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !navLinks.classList.contains('is-open')) return;
+    setMenu(false);
+    navToggle.focus();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!nav.contains(e.target)) setMenu(false);
+  });
+
+  window.matchMedia('(min-width: 981px)').addEventListener('change', () => setMenu(false));
+
   /* ---------- TERMINAL: frase digitada ---------- */
   const typed = document.getElementById('typed');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (typed && !reduceMotion) {
+  // oculta no celular (offsetParent nulo): não anima, e a frase do HTML fica inteira
+  if (typed && typed.offsetParent && !reduceMotion) {
     const phrase = typed.textContent;
     typed.setAttribute('aria-label', phrase);
     typed.textContent = '';
@@ -70,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   revealEls.forEach(el => revealer.observe(el));
 
   /* ---------- SPOTLIGHT NOS CARDS (segue o cursor) ---------- */
-  document.querySelectorAll('.skill-group').forEach(card => {
+  document.querySelectorAll('.duty').forEach(card => {
     card.addEventListener('mousemove', (e) => {
       const rect = card.getBoundingClientRect();
       card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
@@ -80,11 +100,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- BOTÃO VOLTAR AO TOPO ---------- */
   const backTop = document.getElementById('backTop');
-  window.addEventListener('scroll', () => {
-    backTop.classList.toggle('is-visible', window.scrollY > 400);
-  }, { passive: true });
+  // aparece ao rolar para cima ou no fim da página, para não cobrir o texto durante a leitura;
+  // com foco do teclado nele, não some
+  let lastY = window.scrollY;
+  function updateBackTop() {
+    const y = window.scrollY;
+    const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 80;
+    const show = backTop.matches(':focus-visible') || (y > 400 && (y < lastY || atEnd));
+    backTop.classList.toggle('is-visible', show);
+    lastY = y;
+  }
+  window.addEventListener('scroll', updateBackTop, { passive: true });
+  backTop.addEventListener('blur', updateBackTop);
 
-  backTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  backTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }));
 
   /* ---------- GALERIA / LIGHTBOX ---------- */
   const galleries = {
@@ -119,16 +148,16 @@ document.addEventListener('DOMContentLoaded', () => {
     currentGallery = key;
     currentIndex = 0;
     renderSlide();
-    lightbox.classList.add('is-open');
+    lightbox.showModal();
     document.body.style.overflow = 'hidden';
     lbClose.focus();
   }
 
-  function closeGallery() {
-    lightbox.classList.remove('is-open');
+  // Escape, foco preso e restante da página inerte ficam por conta do <dialog>
+  lightbox.addEventListener('close', () => {
     document.body.style.overflow = '';
     if (lastTrigger) lastTrigger.focus();
-  }
+  });
 
   function step(n) {
     const g = galleries[currentGallery];
@@ -143,19 +172,25 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  lbClose.addEventListener('click', closeGallery);
+  lbClose.addEventListener('click', () => lightbox.close());
   lbPrev.addEventListener('click', (e) => { e.stopPropagation(); step(-1); });
   lbNext.addEventListener('click', (e) => { e.stopPropagation(); step(1); });
 
   lightbox.addEventListener('click', (e) => {
-    if (e.target === lightbox) closeGallery();
+    if (e.target === lightbox) lightbox.close();
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (!lightbox.classList.contains('is-open')) return;
-    if (e.key === 'Escape') closeGallery();
+  lightbox.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') step(-1);
     if (e.key === 'ArrowRight') step(1);
   });
+
+  /* ---------- IMPRESSÃO: abre os detalhes (navegadores sem ::details-content) ---------- */
+  let closedDetails = [];
+  window.addEventListener('beforeprint', () => {
+    closedDetails = [...document.querySelectorAll('details:not([open])')];
+    closedDetails.forEach(d => { d.open = true; });
+  });
+  window.addEventListener('afterprint', () => closedDetails.forEach(d => { d.open = false; }));
 
 });
